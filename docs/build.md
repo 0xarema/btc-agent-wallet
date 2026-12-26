@@ -317,3 +317,67 @@ third-party wallet app.
 Signer MVP (create seed, export xpub, descriptor verify, PSBT sign)
 is built in parallel with CLI steps 1–6 (§11) and must pass its
 acceptance tests before the setup ceremony (§8).
+
+## 14. Prior art (researched 2026-12-26)
+
+Existing Bitcoin agent-wallet tooling, and how this project differs:
+
+| Project | Interface | Custody | Agent can spend alone? | Notes |
+| --- | --- | --- | --- | --- |
+| rustywallet | Rust SDK + CLI + MCP | Non-custodial, watch-only | No (watch-only) | Policy-guarded MCP: rolling 24h spend ledger, allowlists, approval thresholds, mainnet locked by default. Closest philosophy; does not co-sign. |
+| @aibtc/mcp-server | MCP (npx) | Self-custody, encrypted mnemonic | Yes (single key) | BTC L1 + Stacks/sBTC, x402. Agent wallet model we improve on. |
+| Lightning Wallet MCP (`lw`) | MCP + CLI | Custodial (hosted) | Yes, within budgets | L402 + x402 incl. lnbtc; 1% platform fee. Fast, but hosted custody. |
+| Lightning Enable MCP | MCP (.NET/Python) | Bring your own LN wallet (LND/NWC/Strike) | Yes, within budgets | L402/MPP/x402-lnbtc, receipts; producer tools behind subscription. |
+
+Gap this project fills: **2-of-3 multisig co-signing** (user signer +
+agent co-signer + recovery) with a policy engine, for native BTC.
+Existing tools are single-key, watch-only, or custodial-Lightning.
+
+Design borrowings: rustywallet's fail-closed rolling-window ledger and
+mainnet lock; Lightning tools' budget + receipt-log UX for the later
+Lightning phase.
+
+## 15. MCP / SDK / CLI / API surface
+
+So other agents and apps can use the wallet the way Privy/Crossmint
+wallets are used, the co-signing service exposes four interfaces over
+one core (policy engine + PSBT flow, §5–6). All are thin wrappers;
+policy and approval rules are identical across them.
+
+### CLI (MVP, §7)
+`init-keys`, `init-wallet`, `address`, `balance`, `build-spend`,
+`sign-agent`, `finalize`, `broadcast`, `status`, `policy show`.
+JSON stdout. This is the first interface built and the reference
+implementation for the others.
+
+### MCP server (post-MVP)
+Stdio MCP server (`btc-agent-wallet mcp`) with tools:
+- `wallet_balance` — confirmed/unconfirmed sats, UTXO count
+- `wallet_address` — next receive address
+- `build_spend` — policy-checked unsigned PSBT + summary (no signing)
+- `request_cosign` — submit PSBT for agent co-signature; returns
+  `pending_user_approval` unless approval mode is satisfied
+- `policy_status` — caps, window usage, expiry, allowlist
+- `tx_status` — confirmation state by txid
+Guardrails: mainnet disabled unless explicitly enabled in config;
+private keys refused as tool input; every spend tool runs the policy
+engine; signing still requires the user signature to be valid.
+
+### SDK (post-MVP)
+Python package first (`btc_agent_wallet`), mirroring CLI operations as
+functions returning typed results. TypeScript SDK later if demand.
+SDK never holds the user key; it talks to the co-signing service or
+runs it in-process with the agent seed path.
+
+### HTTP API (later, optional)
+REST wrapper for hosted/multi-agent setups: `GET /balance`,
+`POST /spends` (build + policy check), `POST /spends/:id/cosign`,
+`GET /policy`, `GET /tx/:txid`. Auth: bearer token per agent,
+scoped to one wallet + policy. Only built if a hosted use case
+appears; local CLI/MCP covers the personal-agent case.
+
+### Paid-API protocols (phase 2)
+x402 on Lightning (`lnbtc` exact scheme) and L402 are client features
+of the future Lightning module, not the onchain MVP. Official x402
+Lightning SDKs were still open PRs as of 2026-12-20; third-party
+clients already pay lnbtc challenges. Revisit when building Lightning.
