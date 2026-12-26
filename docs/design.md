@@ -15,7 +15,7 @@ multisig address needs any 2 of 3 keys to spend:
 
 | Key | Holder | Where it lives |
 | --- | --- | --- |
-| User key | Are | Phone wallet (e.g. Bitget Wallet) or hardware wallet |
+| User key | Are | Are's own signer app (built in this project, §5a) |
 | Agent key | Muse | Muse's VM, restricted file permissions |
 | Recovery key | Are | Encrypted backup file, stored offline by the user |
 
@@ -32,7 +32,7 @@ signer) using Bitcoin-native primitives instead of a smart contract.
 ## 2. Address type
 
 - **MVP:** P2WSH (Native SegWit multisig), addresses start `bc1q...`
-  (testnet `tb1q...`). Widely supported, including Bitget Wallet.
+  (testnet `tb1q...`). Widely supported by Bitcoin tooling.
 - **Later:** Taproot (P2TR) with MuSig2 key aggregation. Onchain it
   looks like a single-signature wallet: better privacy, lower fees.
   Requires all signers to support MuSig2 sessions, so it comes after
@@ -102,6 +102,26 @@ Descriptor (MVP): `wsh(sortedmulti(2, user_xpub, agent_xpub, recovery_xpub))`
 with BIP48 derivation `m/48'/1'/0'/2'` on testnet, `m/48'/0'/0'/2'`
 on mainnet.
 
+## 5a. Our own user signer
+
+Decision (2026-12-26): we build the user-key signer ourselves instead of
+depending on a third-party wallet app. It is a small local web app (PWA)
+that runs on Are's phone:
+
+- Generates/imports the user seed on-device; seed is encrypted at rest
+  with a passphrase (WebCrypto AES-GCM + PBKDF2) and never leaves the phone.
+- Exports only the account xpub for descriptor setup.
+- Imports the multisig descriptor, verifies receive addresses match the
+  agent's derivation, shows watch-only balance via Esplora.
+- Imports a PSBT (file/QR/paste), shows a plain-language summary
+  (amount, recipient, fee, change), signs on explicit confirmation,
+  exports the signed PSBT.
+- No server, no account, no analytics. Works offline except balance
+  checks and PSBT exchange.
+
+This keeps all three keys under our own code: user signer (phone),
+agent co-signer (VM), recovery backup (offline encrypted file).
+
 ## 6. Setup ceremony
 
 1. User creates/imports a wallet in their app and shares the xpub
@@ -148,7 +168,8 @@ on mainnet.
 
 ## 10. Open questions for Are
 
-- User key in Bitget Wallet, or a dedicated app (e.g. Nunchuk /
-  Sparrow) with better multisig support?
+- User signer app form factor: installable PWA vs local web page
+  served by the agent? (Decision 2026-12-26: build our own signer,
+  no third-party wallet app for the user key.)
 - Testnet spend cap and allowlist for the MVP?
 - Approval for every transaction, or autonomous within a small cap?

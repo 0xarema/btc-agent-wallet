@@ -183,9 +183,7 @@ history log path. No secrets in config; agent seed path only.
 ## 8. Setup ceremony (runbook)
 
 1. Are creates/imports a testnet wallet in the chosen app
-   (open question: Bitget vs Nunchuk/Sparrow — multisig PSBT support
-   decides; verify the app can import a descriptor and sign a PSBT
-   before committing) and shares the account `tpub`.
+   in our own user signer app (§13) and shares the account `tpub`.
 2. `init-keys` on the VM; recovery backup encrypted and delivered;
    Are confirms receipt + passphrase stored separately.
 3. `init-wallet` with the three tpubs; first address cross-verified
@@ -246,7 +244,7 @@ Are present for the user-key and signing steps.
 ## 12. Open decisions before building
 
 From the design doc, still open:
-1. User-key app: Bitget Wallet vs Nunchuk/Sparrow (PSBT multisig support).
+1. User signer form factor: installable PWA vs agent-served local page (§13).
 2. Testnet caps + allowlist (defaults proposed in §5).
 3. Approval every transaction (MVP default) vs autonomous within cap.
 
@@ -259,3 +257,63 @@ New in this doc:
 ## Changelog
 
 - 2026-12-26: Initial build documentation, pre-build. No code written.
+- 2026-12-26: Decision — build our own user signer; no third-party
+  wallet app for the user key. Added §13.
+
+
+## 13. User signer app (our own, build spec)
+
+Decision (2026-12-26): the user key lives in a signer we build, not a
+third-party wallet app.
+
+### Form
+
+- Single-page web app, installable as a PWA, served as static files.
+  No backend, no account, no tracking. All crypto on-device.
+- Stack: TypeScript + `@scure/bip39`, `@scure/bip32`, `@scure/btc-signer`
+  (audited, minimal, no native deps), WebCrypto for storage encryption.
+- Repo layout addition: `signer/` (app source), built output is static
+  HTML/JS that can be hosted anywhere or opened from a file.
+
+### Features (MVP)
+
+1. **Create/import seed:** generate 24-word mnemonic on-device or import
+   existing; show backup warning; store only passphrase-encrypted
+   (AES-GCM, PBKDF2 600k) in local storage. Passphrase never stored.
+2. **Export xpub:** BIP48 account `tpub` (testnet) shown as text + QR.
+3. **Descriptor import:** paste/scan the 2-of-3 descriptor; derive and
+   display receive addresses; verify address[0] against the agent's.
+4. **Watch-only balance:** Esplora queries for descriptor addresses.
+5. **PSBT signing:** import PSBT (file, QR, or base64 paste); decode and
+   show amount, recipient, fee, change, and which inputs are ours;
+   refuse to sign if outputs don't match the summary or the PSBT tries
+   to spend non-descriptor inputs; sign on passphrase + explicit confirm;
+   export signed PSBT (file/QR/base64).
+6. **Recovery mode:** import recovery mnemonic to co-sign with the user
+   key for the exit path (same PSBT flow, second key slot).
+
+### Security requirements
+
+- Seed and private keys never leave the device, never in URLs, logs,
+  or network requests. Network is used only for Esplora reads.
+- Unlock timeout (5 min) and re-lock on backgrounding.
+- Address/summary verification is mandatory UI, not optional detail:
+  the signer is the user's last line of defence against a compromised
+  agent, so it must independently decode what it signs.
+- Reproducible static build; dependencies pinned; no remote scripts,
+  fonts, or CDN assets at runtime.
+
+### Acceptance tests
+
+- [ ] Generated seed → xpub matches BDK derivation for same mnemonic.
+- [ ] Descriptor import derives identical addresses to the agent side.
+- [ ] Signs a testnet PSBT that BDK finalizes and broadcasts.
+- [ ] Refuses a tampered PSBT (changed recipient/amount) at summary step.
+- [ ] Wrong passphrase cannot decrypt; locked app exposes no key material.
+- [ ] Works fully offline for signing (airplane mode test).
+
+### Build order addition
+
+Signer MVP (create seed, export xpub, descriptor verify, PSBT sign)
+is built in parallel with CLI steps 1–6 (§11) and must pass its
+acceptance tests before the setup ceremony (§8).
