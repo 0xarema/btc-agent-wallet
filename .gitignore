@@ -1,0 +1,8 @@
+*.enc
+secrets/
+config.toml
+*.psbt
+history.jsonl
+__pycache__/
+.pytest_cache/
+.venv/

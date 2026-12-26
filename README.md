@@ -26,7 +26,35 @@ rules simply never gets the second signature.
 
 ## Status
 
-Design phase. See [docs/design.md](docs/design.md).
+MVP code built (build-order steps 1-6): descriptor wallet, policy
+engine, PSBT build/sign/finalize, Esplora client, CLI, offline tests.
+Setup ceremony and live testnet acceptance not yet run — no real keys
+generated, nothing funded. See [docs/design.md](docs/design.md) and
+[docs/build.md](docs/build.md).
+
+## Usage
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m pytest tests -q          # offline tests
+.venv/bin/python src/cli.py init-wallet \
+  --user-fingerprint <fp> --user-xpub <tpub> \
+  --agent-fingerprint <fp> --agent-xpub <tpub> \
+  --recovery-fingerprint <fp> --recovery-xpub <tpub>
+cp config.example.toml config.toml           # fill in xpubs + policy
+.venv/bin/python src/cli.py address --index 0
+.venv/bin/python src/cli.py balance
+.venv/bin/python src/cli.py policy show
+.venv/bin/python src/cli.py build-spend --to <tb1...> --sats 50000
+.venv/bin/python src/cli.py sign-agent --psbt spend.psbt \
+  --approved-psbt-sha256 <hash from build-spend summary>
+.venv/bin/python src/cli.py finalize --psbt signed.psbt
+.venv/bin/python src/cli.py broadcast --tx <hex>
+.venv/bin/python src/cli.py status --txid <txid>
+```
+
+All commands print JSON. Testnet only; `init-keys` is a ceremony step
+requiring the owner present and is intentionally not automated here.
 
 ## License
 

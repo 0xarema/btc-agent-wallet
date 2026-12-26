@@ -1,0 +1,4 @@
+bdkpython==3.2.0
+bip-utils==2.14.1
+coincurve==21.0.0
+pytest==9.2.0
