@@ -1,6 +1,6 @@
 # BTC Agent Wallet — Build Documentation
 
-**Status:** Pre-build spec, 2026-12-26. Nothing in this document is built yet.
+**Status:** MVP steps 1-6 built 2026-12-26 (offline tests passing). Ceremony/live acceptance pending.
 **Companion:** `docs/design.md` (why and what). This document is the how:
 exact components, interfaces, build order, and acceptance tests.
 **Rules carried from design:** testnet first, zero-cost stack (gas/fees only),
@@ -259,6 +259,15 @@ New in this doc:
 - 2026-12-26: Initial build documentation, pre-build. No code written.
 - 2026-12-26: Decision — build our own user signer; no third-party
   wallet app for the user key. Added §13.
+- 2026-12-26: MVP build steps 1-6 implemented. Pinned:
+  bdkpython==3.2.0, bip-utils==2.14.1, coincurve==21.0.0,
+  pytest==9.2.0 (Python 3.12). Deviation: bdkpython installs, but
+  descriptor/address/PSBT are implemented directly (bip-utils +
+  manual BIP174/BIP143 in src/psbt_flow.py) because BDK 3.2's
+  wallet surface is oriented around its own persisted wallet rather
+  than file-exchange co-signing; BDK is used as the independent
+  cross-check for descriptor checksum and address derivation in
+  tests. 16 offline tests pass. No ceremony, no real keys, no funding.
 
 
 ## 13. User signer app (our own, build spec)
